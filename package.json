@@ -1,0 +1,28 @@
+{
+  "name": "antigravity-export-styled",
+  "version": "1.0.0",
+  "description": "Antigravity skill for dark-themed PDF and HTML export preserving Catppuccin and Tokyo Night editor styles",
+  "main": "scripts/render.mjs",
+  "type": "module",
+  "bin": {
+    "export-styled": "scripts/render.mjs"
+  },
+  "scripts": {
+    "export": "node scripts/render.mjs"
+  },
+  "keywords": [
+    "antigravity",
+    "catppuccin",
+    "tokyo-night",
+    "markdown",
+    "pdf-export",
+    "html-export",
+    "skill"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "marked": "^18.2.1",
+    "prismjs": "^1.30.0"
+  }
+}

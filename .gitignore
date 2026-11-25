@@ -1,0 +1,13 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Build and temporary files
+*.log
+.DS_Store
+Thumbs.db
+
+# Optional generated exports in examples
+examples/tokyo/
+examples/*.html
+examples/*.pdf
