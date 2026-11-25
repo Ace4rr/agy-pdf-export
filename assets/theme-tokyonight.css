@@ -179,6 +179,30 @@ blockquote {
 
 blockquote p:last-child, blockquote ul:last-child { margin-bottom: 0; }
 
+/* Antigravity User Message Bubble (dialog mode) */
+.user-message {
+  background-color: #24283b;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 16px 0 18px auto;
+  max-width: 88%;
+  color: var(--text-heading);
+}
+
+.user-message p:last-child,
+.user-message ul:last-child,
+.user-message ol:last-child {
+  margin-bottom: 0;
+}
+
+.dialog-divider {
+  border: 0;
+  height: 1px;
+  background-color: var(--divider-color);
+  margin: 18px 0;
+}
+
 .callout, .alert {
   margin: 1em 0;
   padding: 10px 14px;
@@ -337,7 +361,16 @@ pre code { background: none; border: none; color: var(--text-main); padding: 0; 
   .print-spacer-bottom { display: block !important; height: 14mm; }
   .content-wrapper { padding: 0 16mm; }
   h1, h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
-  .code-block, pre, blockquote, .content-wrapper table, figure, .mermaid { break-inside: avoid; page-break-inside: avoid; }
+  .code-block {
+    break-inside: auto;
+    page-break-inside: auto;
+    overflow: visible !important;
+  }
+  .code-header {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  blockquote, .content-wrapper table, figure, .mermaid, .callout, .user-message { break-inside: avoid; page-break-inside: avoid; }
   .content-wrapper tr { break-inside: avoid; page-break-inside: avoid; }
   a { color: #7dcfff !important; text-decoration: none; }
   a.file-link { color: #e8ecf8 !important; }

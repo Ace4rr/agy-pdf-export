@@ -270,6 +270,30 @@ blockquote ul:last-child {
   margin-bottom: 0;
 }
 
+/* Antigravity User Message Bubble (dialog mode) */
+.user-message {
+  background-color: #2e3144;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 16px 0 18px auto;
+  max-width: 88%;
+  color: var(--text-heading);
+}
+
+.user-message p:last-child,
+.user-message ul:last-child,
+.user-message ol:last-child {
+  margin-bottom: 0;
+}
+
+.dialog-divider {
+  border: 0;
+  height: 1px;
+  background-color: var(--divider-color);
+  margin: 18px 0;
+}
+
 /* Callouts / Alerts */
 .callout, .alert {
   margin: 1em 0;
@@ -525,7 +549,19 @@ pre code {
     page-break-after: avoid;
   }
 
-  .code-block, pre, blockquote, .content-wrapper table, figure, .mermaid {
+  .code-block {
+    break-inside: auto;
+    page-break-inside: auto;
+    overflow: visible !important;
+    box-shadow: none !important;
+  }
+
+  .code-header {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  blockquote, .content-wrapper table, figure, .mermaid, .callout, .user-message {
     break-inside: avoid;
     page-break-inside: avoid;
     box-shadow: none !important;

@@ -2,7 +2,8 @@
 
 /**
  * Antigravity 2.0 Export Engine (1-to-1 UI Styled)
- * Converts Markdown files or Antigravity artifacts to dark-themed PDF and standalone HTML
+ * Converts Markdown files, chat slices (:::user blocks), or Antigravity artifacts
+ * to dark-themed PDF and standalone HTML.
  * Themes: Catppuccin Macchiato (default) and Tokyo Night
  */
 
@@ -14,10 +15,42 @@ import { marked } from 'marked';
 import Prism from 'prismjs';
 import loadLanguages from 'prismjs/components/index.js';
 
+// Preload commonly used syntax highlighting languages
 loadLanguages([
-  'bash', 'powershell', 'javascript', 'typescript', 'python',
-  'rust', 'json', 'css', 'yaml', 'markdown', 'sql', 'html', 'toml'
+  'c', 'cpp', 'bash', 'powershell', 'javascript', 'typescript', 'python',
+  'rust', 'json', 'css', 'yaml', 'markdown', 'sql', 'html', 'toml', 'go', 'java', 'diff'
 ]);
+
+const LANG_ALIASES = {
+  'c++': 'cpp',
+  'sh': 'bash',
+  'zsh': 'bash',
+  'shell': 'bash',
+  'ps1': 'powershell',
+  'pwsh': 'powershell',
+  'py': 'python',
+  'rs': 'rust',
+  'js': 'javascript',
+  'mjs': 'javascript',
+  'cjs': 'javascript',
+  'ts': 'typescript',
+  'yml': 'yaml',
+  'md': 'markdown',
+  'golang': 'go'
+};
+
+function ensurePrismLanguage(lang) {
+  if (!lang) return null;
+  const normalized = LANG_ALIASES[lang] || lang;
+  if (Prism.languages[normalized]) return normalized;
+  try {
+    loadLanguages([normalized]);
+    if (Prism.languages[normalized]) return normalized;
+  } catch (e) {
+    // Unsupported or unknown Prism language — fall back to plain escaped text
+  }
+  return null;
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -28,11 +61,12 @@ const THEMES = {
     name: 'Catppuccin Macchiato',
     cssFile: path.join(ROOT_DIR, 'assets', 'theme-catppuccin.css'),
     bgColor: '#24273A',
-    textColor: '#CAD5FB',
+    textColor: '#CAD3F5',
     accentColor: '#C6A0F6',
     borderColor: '#48495B',
     surfaceColor: '#333446',
-    lineColor: '#8AADF4'
+    lineColor: '#8AADF4',
+    noteBgColor: '#3B3D52'
   },
   tokyonight: {
     name: 'Tokyo Night',
@@ -42,7 +76,8 @@ const THEMES = {
     accentColor: '#7DCFFF',
     borderColor: '#414868',
     surfaceColor: '#24283B',
-    lineColor: '#7DCFFF'
+    lineColor: '#7DCFFF',
+    noteBgColor: '#292E42'
   }
 };
 
@@ -50,7 +85,7 @@ const AT_ICON_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none"
 const COPY_ICON_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`;
 const EXT_LINK_SVG = `<svg class="ext-link-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>`;
 
-const FILE_EXT_RE = /\.(html|htm|css|scss|js|mjs|cjs|ts|tsx|jsx|md|mdx|pdf|py|rs|json|toml|yaml|yml|sh|ps1|txt)(#.*)?$/i;
+const FILE_EXT_RE = /\.(html|htm|css|scss|js|mjs|cjs|ts|tsx|jsx|md|mdx|pdf|py|rs|c|h|cpp|hpp|json|toml|yaml|yml|sh|ps1|txt)(#.*)?$/i;
 
 function getFileIconSvg(ext) {
   const e = (ext || '').toLowerCase();
@@ -144,12 +179,16 @@ function setupMarkedRenderer() {
       return `<div class="mermaid">\n${text}\n</div>`;
     }
 
+    const prismLang = ensurePrismLanguage(language);
     let highlighted = text;
-    if (language && Prism.languages[language]) {
+    if (prismLang && Prism.languages[prismLang]) {
       try {
-        highlighted = Prism.highlight(text, Prism.languages[language], language);
+        highlighted = Prism.highlight(text, Prism.languages[prismLang], prismLang);
       } catch (e) {
-        highlighted = text;
+        highlighted = text
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
       }
     } else {
       highlighted = text
@@ -167,7 +206,7 @@ function setupMarkedRenderer() {
       <button class="code-btn copy-btn" title="Copy code">${COPY_ICON_SVG}</button>
     </div>
   </div>
-  <pre><code class="language-${displayLang}">${highlighted}</code></pre>
+  <pre><code class="language-${prismLang || displayLang}">${highlighted}</code></pre>
 </div>`;
   };
 
@@ -220,6 +259,86 @@ function setupMarkedRenderer() {
   });
 }
 
+/**
+ * Splits markdown outside triple-backtick code fences into segments:
+ *   - normal assistant/document markdown
+ *   - `:::user ... :::` or `<!-- user --> ... <!-- /user -->` blocks
+ * Each user block is rendered as an Antigravity `.user-message` bubble.
+ */
+function renderMarkdownWithDialogBlocks(markdownContent) {
+  const lines = markdownContent.split(/\r?\n/);
+  const segments = [];
+  let buffer = [];
+  let inUserBlock = false;
+  let userEndStyle = null; // 'colon' or 'comment'
+  let inCodeFence = false;
+  let fenceChar = '';
+  let fenceLen = 0;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+
+    // Track code fences (``` or ~~~) so :::user inside code examples isn't parsed
+    const fenceMatch = trimmed.match(/^(`{3,}|~{3,})/);
+    if (fenceMatch) {
+      const marker = fenceMatch[1];
+      if (!inCodeFence) {
+        inCodeFence = true;
+        fenceChar = marker[0];
+        fenceLen = marker.length;
+      } else if (marker[0] === fenceChar && marker.length >= fenceLen && trimmed === marker) {
+        inCodeFence = false;
+        fenceChar = '';
+        fenceLen = 0;
+      }
+      buffer.push(line);
+      continue;
+    }
+
+    if (!inCodeFence) {
+      if (!inUserBlock && (trimmed === ':::user' || trimmed === '<!-- user -->')) {
+        if (buffer.length > 0) {
+          segments.push({ type: 'markdown', content: buffer.join('\n') });
+          buffer = [];
+        }
+        inUserBlock = true;
+        userEndStyle = trimmed === ':::user' ? 'colon' : 'comment';
+        continue;
+      }
+
+      if (
+        inUserBlock &&
+        ((userEndStyle === 'colon' && trimmed === ':::') ||
+          (userEndStyle === 'comment' && trimmed === '<!-- /user -->'))
+      ) {
+        segments.push({ type: 'user', content: buffer.join('\n') });
+        buffer = [];
+        inUserBlock = false;
+        userEndStyle = null;
+        continue;
+      }
+    }
+
+    buffer.push(line);
+  }
+
+  if (buffer.length > 0) {
+    segments.push({ type: inUserBlock ? 'user' : 'markdown', content: buffer.join('\n') });
+  }
+
+  return segments
+    .map(seg => {
+      if (!seg.content.trim()) return '';
+      const html = marked.parse(seg.content);
+      if (seg.type === 'user') {
+        return `<div class="user-message">\n${html}\n</div>`;
+      }
+      return html;
+    })
+    .filter(Boolean)
+    .join('\n');
+}
+
 export async function exportDocument(options = {}) {
   const {
     inputPath,
@@ -242,7 +361,7 @@ export async function exportDocument(options = {}) {
   const parsedTitle = h1Match ? h1Match[1].trim() : path.basename(inputPath, path.extname(inputPath));
 
   setupMarkedRenderer();
-  const parsedContent = marked.parse(markdownContent);
+  const parsedContent = renderMarkdownWithDialogBlocks(markdownContent);
 
   let finalHtml = templateHtml
     .replaceAll('{{TITLE}}', parsedTitle)
@@ -253,6 +372,7 @@ export async function exportDocument(options = {}) {
     .replaceAll('{{BORDER_COLOR}}', selectedTheme.borderColor)
     .replaceAll('{{SURFACE_COLOR}}', selectedTheme.surfaceColor)
     .replaceAll('{{LINE_COLOR}}', selectedTheme.lineColor)
+    .replaceAll('{{NOTE_BG_COLOR}}', selectedTheme.noteBgColor)
     .replaceAll('{{CONTENT}}', parsedContent);
 
   const baseName = path.basename(inputPath, path.extname(inputPath));

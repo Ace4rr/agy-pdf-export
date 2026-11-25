@@ -1,21 +1,31 @@
 # Antigravity Export Styled
 
-> Агентский скилл (Skill) для **Antigravity 2.0** и **Antigravity CLI**: экспорт Markdown-документов и артефактов в тёмные **PDF** и автономные **HTML** с точным сохранением оформления редактора.
+> Агентский скилл (Skill) для **Antigravity 2.0** и **Antigravity CLI**: экспорт Markdown-документов, отдельных ответов модели, саммари-конспектов и промежутков диалога с сообщениями пользователя в тёмные **PDF** и автономные **HTML** (1-в-1 как живой интерфейс Antigravity).
 
 ---
 
-## Возможности
+## Три режима работы скилла
 
-* 🎨 **Тёмное оформление редактора из коробки**:
-  * **Catppuccin Macchiato** (по умолчанию): фон `#24273A`, текст `#CAD3F5`, акцент `#C6A0F6` (Mauve), подложка кода `#1E2030`.
-  * **Tokyo Night**: фон `#1A1B26`, акценты `#7DCFFF` / `#BB9AF7`, текст `#A9B1D6`.
-* ✍️ **Типографика**: `Google Sans` (14px) с fallback на `Inter` и моноширинный `JetBrains Mono` для блоков кода.
-* 📄 **Безупречная печать в PDF**:
-  * Жёсткое подавление белых системных полей (`@page { margin: 0; background: var(--bg-base); }`).
-  * Полное сохранение фона и синтаксических цветов (`printBackground: true`, `print-color-adjust: exact`).
-* 📊 **Поддержка диаграмм Mermaid**: автоматический тёмный рендеринг без чёрных нечитаемых линий.
-* 💬 **Стилизованные Callouts**: блоки `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`.
-* ⚡ **Без тяжелых внешних движков**: использует уже установленный локальный Google Chrome или Microsoft Edge в режиме `--headless=new`.
+| Режим | Назначение | Ключевые особенности |
+| :--- | :--- | :--- |
+| **`raw`** | Прямой экспорт одного ответа или `.md` файла | Дословный экспорт без изменения текста, без перефразирования и без добавления лишних разделов. |
+| **`summary`** | Доклад / саммари / конспект к защите | Работает как по одному ответу (`--scope=message`), так и по всему диалогу (`--scope=dialog`). Только короткие выкладки кода (5–15 строк), таблицы, схемы и Q&A — без простыней полных листингов. |
+| **`dialog`** | Экспорт промежутка переписки | Сохраняет выбранный диапазон «вопрос–ответ» с оформлением сообщений пользователя в виде карточек Antigravity (`:::user ... :::`). |
+
+---
+
+## Возможности рендеринга
+
+* 🎨 **1-в-1 палитра интерфейса Antigravity 2.0**:
+  * **Catppuccin Macchiato** (по умолчанию): фон `#24273A`, приподнятые блоки кода и таблицы `#333446`, рамки `#48495B`, плашки инлайн-кода `#333448`, текст `#CAD3F5`.
+  * **Tokyo Night**: фон `#1A1B26`, карточки `#24283B`, акценты `#7DCFFF` / `#BB9AF7`.
+* 💬 **Карточки сообщений пользователя (`:::user`)**: скруглённая плашка `#2E3144` с рамкой `#48495B` в стиле живого чата Antigravity.
+* ✍️ **Компактная типографика**: `Google Sans` (`13px`) и `JetBrains Mono` (`11.5px`) с автоматическим переносом длинных CLI-команд.
+* 🌈 **Динамическая подсветка синтаксиса**: автоматическая подгрузка любых языков из `prismjs` (`c`, `cpp`, `rust`, `python`, `bash`, `powershell`, `toml`, `sql` и др.) + фирменная шапка блока кода.
+* 📄 **Чистая многостраничная печать в PDF**:
+  * Полный тёмный фон от края до края на всех страницах без белых полей (`@page { margin: 0; }` + фиксированный фоновый слой).
+  * Автоматические верхний и нижний отступы `14mm` на каждой странице и плавный перенос длинных блоков кода между листами без пустых страниц.
+* 📊 **Тёмный Mermaid**: диаграммы и заметки (`Note over ...`) в единой тёмной гамме без жёлтых прямоугольников.
 
 ---
 
@@ -23,19 +33,21 @@
 
 ```text
 export-styled/
-├── SKILL.md                 # Описание скилла и триггеры для агента Antigravity
+├── SKILL.md                 # Спецификация скилла и 3 режима работы
 ├── README.md                # Документация репозитория
-├── package.json             # Конфигурация зависимостей (marked, prismjs)
-├── .gitignore               # Игнорируемые файлы (node_modules, etc.)
+├── package.json             # Зависимости (marked, prismjs)
+├── .gitignore               # Игнорируемые файлы (node_modules, временные сборки)
 ├── assets/
-│   ├── theme-catppuccin.css # Любимая тема Catppuccin Macchiato + Google Sans
+│   ├── theme-catppuccin.css # 1-в-1 тема Antigravity Catppuccin Macchiato
 │   └── theme-tokyonight.css # Тема Tokyo Night
 ├── templates/
-│   └── document.html        # Каркас с автоинициализацией Mermaid и инлайн-стилями
+│   └── document.html        # Каркас HTML5 со шрифтами, Mermaid и печатной сеткой
 ├── scripts/
-│   └── render.mjs           # Движок экспорта (Markdown -> HTML -> Chrome PDF)
+│   └── render.mjs           # Движок экспорта (Markdown / :::user -> HTML -> PDF)
 └── examples/
-    └── sample-document.md   # Демонстрационный документ со всеми элементами
+    ├── sample-document.md       # Демонстрационный документ (таблицы, задачи, Mermaid)
+    ├── antigravity-1to1-test.md # Тест 1-в-1 типографики и команд
+    └── dialog-and-c-test.md     # Тест диалога (:::user), Sequence-заметок и длинного кода C
 ```
 
 ---
@@ -43,47 +55,40 @@ export-styled/
 ## Установка
 
 ### 1. Установка зависимостей (разово)
-В папке скилла выполните:
 ```bash
 npm install
 ```
 
 ### 2. Подключение к Antigravity 2.0
-
-* **Для всех проектов (Глобально):**
+* **Глобально (для всех проектов):**
   Скопируйте папку `export-styled` в:
-  * **Windows**: `%USERPROFILE%\.gemini\config\skills\export-styled\`
-  * **macOS/Linux**: `~/.gemini/config/skills/export-styled/`
-
-* **Для конкретного проекта (Локально):**
-  Поместите папку в `.agents/skills/export-styled/` в корне вашего проекта.
-
----
-
-## Использование в чате Antigravity
-
-После установки вы можете обращаться к агенту естественным языком или через слэш-команду:
-
-* *«Экспортируй текущий артефакт в PDF»*
-* *«Экспортируй файл docs/architecture.md в HTML и PDF»*
-* `/export-styled README.md`
-* `/export-styled --theme=tokyonight --format=pdf`
+  * **Windows:** `%USERPROFILE%\.gemini\config\skills\export-styled\`
+  * **macOS / Linux:** `~/.gemini/config/skills/export-styled/`
+* **Локально (для одного проекта):**
+  Поместите в `.agents/skills/export-styled/`.
 
 ---
 
-## Использование из командной строки (CLI)
+## Использование в чате и CLI
 
+### В чате Antigravity
+* *«Сделай /export-styled последнего ответа как есть, без изменений»* (`raw`)
+* *«Сделай /export-styled конспект всего диалога к защите без полных листингов»* (`summary`)
+* *«Экспортируй переписку от вопроса про mmap до конца с моими сообщениями»* (`dialog`)
+
+### Формат блока сообщения пользователя в Markdown (`dialog`)
+```markdown
+:::user
+Чем отличается mmap в ЛР №4 от pipe в ЛР №2?
+:::
+
+В ЛР №2 данные передавались через неименованный канал `pipe`...
+```
+
+### Командная строка (CLI)
 ```bash
-# Экспорт Markdown-файла в оба формата (HTML и PDF)
 node scripts/render.mjs path/to/document.md
-
-# Экспорт с темой Tokyo Night
-node scripts/render.mjs path/to/document.md --theme=tokyonight
-
-# Экспорт только в PDF
-node scripts/render.mjs path/to/document.md --format=pdf
-
-# Экспорт последнего сгенерированного артефакта диалога
+node scripts/render.mjs path/to/document.md --theme=tokyonight --format=pdf
 node scripts/render.mjs --artifact
 ```
 
